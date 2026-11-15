@@ -28,6 +28,10 @@ Isolation_source (Seperated into: food, unknown, production environment, human)
 Source_description (extra details which go into more details about the specific source.)
 The metadata was then filtered for samples taken in Denmark, which resulted in 104 isolates that subsecuencly was downloaded from ENA. 
 
+- Show figure A and B of data distribution
+
+- Add section abount data (distribution + numbers)
+
 #### Analysis where details
 The bioinformatic pipeline was performed was done on DTU's HPC clusters using batch scripts running through all isolates. 
 
@@ -50,28 +54,22 @@ This files is then read
 ## Clean data
 The raw dastq files have been cleaned using fastp, since it performs pre-processing and quality control and is designed for (insert data type description). This type of data has some known issues which needs to be adressed using specific settings. 
 
-like polyG tails, which stem from the 2-channel chemistry (insert source), and 
+like polyG tails, which stem from the 2-channel chemistry (insert source), and ...
 - Removing adapters
 - Trim for low quality bases in 5' and 3' 
 - PolyG tail removal
 - correcting mismatching bases
 
 ### fastp 
-fastp functions does pre-processing and quality control one-in-all and includes a lot of functions automatically for RE short read Illumina NextSeq data but some settings need to be specified. I'll shortly go over the default settings first and then explain the specific parameters used to cover specifics for the commonly seen known issues for this data type. 
-
-#### Default parameters
-- Length filtering
-- Sliding window size 
-- Q scores needed
+fastp functions does pre-processing and quality control one-in-all and includes a lot of functions automatically for RE short read Illumina NextSeq data but some settings need to be specified. I'll explain the specific parameters used to cover specifics for commonly known issues for this data type. 
 
 #### Issue #X
 - detect_adapter_for_pe
 fastp performs adapter trimming automaticly for single end (SE) data and not for PE data, so this was enabled with `--detect_adapter_for_pe_` to ensure most adapters are removed. 
 
-## SPAdes de novo Assembly
-- for isolates
-- PE 
+#### Issue SOMETHING ELSE SECTION...
 
+## SPAdes de novo Assembly
 
 ## MLST
 - might be good because of error in spread sheet 
@@ -79,7 +77,8 @@ fastp performs adapter trimming automaticly for single end (SE) data and not for
 
 
 ## SNP 
-
+- performed with assemblies 
 
 ## Phylogenetic tree
+
 

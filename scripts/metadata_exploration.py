@@ -48,12 +48,18 @@ metadata = metadata[
 #year groups
 metadata["Isolation_year"] = pd.to_numeric(
     metadata["Isolation_year"],
-    errors="coerce"
+    errors="coerce")
+
+#handle NaNs/ unknowns
+metadata["Isolation_year"].fillna(0)
+
+#isolation source fix leading spaces
+metadata["Isolation_source"] = (
+    metadata["Isolation_source"]
+    .astype(str)
+    .str.strip()
 )
 
-metadata = metadata.dropna(
-    subset=["Isolation_year"]
-)
 
 metadata["Year_group"] = pd.cut(
     metadata["Isolation_year"],
@@ -72,57 +78,35 @@ palette = {
     "Human": "#1f77b4",
     "Food": "#ff7f0e",
     "Environment": "#2ca02c",
-    "Animal": "#d62728"
+    "Unknown": "#d62728"
 }
 
 
 # ---------- Create figure bases -------
 
 fig, axes = plt.subplots(
+    1,
     2,
-    2,
-    figsize=(14, 10)
+    figsize=(14, 8)
 )
 
 
 # ------------ A. Isolation year dist ----------
 
 sns.histplot(
-    metadata["Isolation_year"],
+    data=metadata,
+    multiple="stack",
+    x="Isolation_year",
+    hue="Isolation_source",
     bins=20,
-    ax=axes[0, 0],
-    color="steelblue"
+    ax=axes[0],
+    color=palette
 )
 
-axes[0, 0].set_title("A. Isolates by year")
-axes[0, 0].set_xlabel("Isolation year")
+axes[0].set_title("A. Isolates by year")
+axes[0].set_xlabel("Isolation year")
 
-
-# ---------- B. Isolates by time periode ---------------
-
-year_counts = (
-    metadata["Year_group"]
-    .value_counts()
-    .sort_index()
-)
-
-sns.barplot(
-    x=year_counts.index,
-    y=year_counts.values,
-    ax=axes[0, 1],
-    color="cornflowerblue"
-)
-
-axes[0, 1].set_title("B. Isolates by period")
-axes[0, 1].set_xlabel("Isolation period")
-axes[0, 1].set_ylabel("Number of isolates")
-
-axes[0, 1].tick_params(
-    axis="x",
-    rotation=45
-)
-
-# ---------- C. Isolate source dist ----------
+# ---------- B. Isolate source dist ----------
 
 source_counts = (
     metadata["Isolation_source"]
@@ -132,35 +116,14 @@ source_counts = (
 sns.barplot(
     x=source_counts.values,
     y=source_counts.index,
-    ax=axes[1, 0],
+    ax=axes[1],
     palette="viridis"
 )
 
-axes[1, 0].set_title("C. Isolation source")
-axes[1, 0].set_xlabel("Number of isolates")
-axes[1, 0].set_ylabel("")
+axes[1].set_title("C. Isolation source")
+axes[1].set_xlabel("Number of isolates")
+axes[1].set_ylabel("")
 
-# ----------- D. source over time ----------------
-
-source_year = pd.crosstab(
-    metadata["Year_group"],
-    metadata["Isolation_source"]
-)
-
-source_year.plot(
-    kind="bar",
-    stacked=True,
-    ax=axes[1, 1]
-)
-
-axes[1, 1].set_title("D. Isolation source by period")
-axes[1, 1].set_xlabel("Isolation period")
-axes[1, 1].set_ylabel("Number of isolates")
-
-axes[1, 1].tick_params(
-    axis="x",
-    rotation=45
-)
 
 # ----------- final formatting -----------------
 
@@ -176,3 +139,5 @@ plt.savefig(
 )
 
 plt.show()
+
+print(metadata["Isolation_source"].unique())
