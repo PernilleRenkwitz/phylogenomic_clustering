@@ -1,32 +1,33 @@
-# phylogenomic_clustering
-Phylogenomic SNP clustering analysis
-
+# Phylogenomic Clustering
 ## Purpose
-Analyse phylogenic tree clusters for _Listeria monocytogenes_ (listeria) isolates from denmark which includes available metadata. It is done using bioinformatic pipelines to process raw fastq sequences and perform variant calling on them to find variants and cluster them accoring to SNP differences in a phylogenetic tree. From here, metadata relating to the origin of the isolate is added and (type) of sampling is used to see if anything can be infered. 
+The project performs core-genome SNP phylogenetic analysis of Danish _Listeria monocytogenes_ isolates using publicly available  whole-genome sequencing data.
 
-One area of interrest is clinical vs. non-clinical isolates with respect to possible pathogenicity, comparison of origins: unknown origin or other and overall clustering patterns. 
-#### UPDATE LATER!
+The bioinformatic pipelines process raw Illumina NextSeq paired-end FASTQ files, performs quality control (QC) and pre-processing, generates genome assemblies, assigns MLST classifications, identifies core-genome SNPs relative to a reference genome and constructs a phylogenetic tree. 
+
+The final tree is annotated with the following metadata: 
+
+- Isolation source
+- Isolation year
+- Sequence type (ST)
+- Clonal complex (CC)
+
+and visualized in iTOL. 
+
+The project investigates: 
+1. Are isolates from similar sources phylogenetically grouped together?
+2. Do closely related isolates occur within the same sampling periods or persist across multiple years?
+3. Do phylogenetic groupings correspond to MLST classifications?
 
 ## Material 
-The material consists of danish listeria isolates from whole genome sequencing (WGS) sequenced by Illumina NextSeq., which produces raw FASTQ files with paired end (PE)Ilumina short reads. 
+The material consists of 104 Danish _L. monocytogenes_ isolates selected from ENA project: PRJEB56155 (source: https://www.ebi.ac.uk/ena/browser/view/PRJEB56155)
 
-It is a subsample of the data used in project: PRJEB56155 (https://www.ebi.ac.uk/ena/browser/view/PRJEB56155), which originally included data from multiple countries but has now been limited to Denmark. 
-It is available from the European Nucleotide Archive (ENA), where it can be downloaded using fastp_ftp downloadlinks (insert reference to script). 
-
-#### Metadata 
-- something about the metadata spreadsheet and how we selected the acc.
-    - skip how to get the metadata for now
-
-Isolates 
-metadata 
-(WGS_id)
-(Isolate_ID)
-Accession_number (ERS or ERR, with some including SAMEA (metadata))
-Isolation_year
-Country_of_collection 
-Isolation_source (Seperated into: food, unknown, production environment, human)
-Source_description (extra details which go into more details about the specific source.)
-The metadata was then filtered for samples taken in Denmark, which resulted in 104 isolates that subsecuencly was downloaded from ENA. 
+Samples originate from: (MAKE TABLE)
+Source	Number
+Food	65
+Production environment	13
+Human	5
+Unknown	21
+Sampling years range from 1989 to 2018
 
 - Show figure A and B of data distribution
 
@@ -51,7 +52,7 @@ This files is then read
 
 
 
-## Clean data
+## Step 1: QC and Pre-processing
 The raw dastq files have been cleaned using fastp, since it performs pre-processing and quality control and is designed for (insert data type description). This type of data has some known issues which needs to be adressed using specific settings. 
 
 like polyG tails, which stem from the 2-channel chemistry (insert source), and ...
@@ -69,16 +70,29 @@ fastp performs adapter trimming automaticly for single end (SE) data and not for
 
 #### Issue SOMETHING ELSE SECTION...
 
-## SPAdes de novo Assembly
+## Step 2: De Novo Assembly
 
-## MLST
+## MLST Typing
 - might be good because of error in spread sheet 
 - clonal complexes (CC)
 
 
-## SNP 
+## Step 4: Core-genome SNP analysis
 - performed with assemblies 
 
-## Phylogenetic tree
+## Step 5: Phylogenetic tree generation 
+
+Tool
+FastTree 2
+
+Input
+core.aln
+
+Model
+GTR nucleotide substitution model
+
+Output
+snp_tree.newick
 
 
+note: core.aln was selected rather than core.full.aln because it contains only polymorphic positions and provides substantially reduced computational requirements while retaining the phylogenetically informative variation.
