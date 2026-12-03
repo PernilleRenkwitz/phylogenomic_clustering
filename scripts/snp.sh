@@ -41,7 +41,7 @@ for assembly in "$DATA_DIR"/*; do
         --cpus "$SLURM_CPUS_PER_TASK" \
         --outdir "$OUT_DIR/$run_acc" \
         --ref "$REFERENCE" \
-        --ctgs "$assembly"
+        --ctgs "$current_contig"
 done
 
 

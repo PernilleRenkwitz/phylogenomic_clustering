@@ -1,158 +1,138 @@
-#!/bin/bash
-
-#SBATCH --job-name=download_mlst_db
-#SBATCH --output=out_down_mlst_db_%j.out
-#SBATCH --error=err_down_mlst_db_%j.err
-#SBATCH --time=04:00:00
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=8G
-#SBATCH --nodelist=fremen
-
-#paths
-DATA_DIR="/hpc/users/s204637/data/assemblies"
-OUT_DIR="/hpc/users/s204637/04_mlst/report_test"
-DB="/hpc/data/databases/pubmlst/mlst_kma_db/mlst"
-
-#files
-#files=("$DATA_DIR"/*/contigs.fasta) 
-
-#preparation
-mkdir -p "$OUT_DIR"
-
-echo " ------------ Run MLST ----------------"
-#hpc/bin/mlstfinder
-
-#try with one file at a time
-
-for sample in "$DATA_DIR"/*; do
-
-    #only name
-    run_acc=$(basename "$sample")
-    current_contig="${sample}/contigs.fasta"
-
-    #skip if don't exist
-    if [ ! -f "$current_contig" ]; then
-        echo "No contigs.fasta found for ${run_acc}, skipping."
-        continue
-    fi
-
-    #output
-    MLST_OUT="${OUT_DIR}/${run_acc}"
-
-    #run
-    echo "Processing ${run_acc}"
-
-    mlstfinder \
-        -i "$current_contig" \
-        -d "$DB" \
-        -o "$MLST_OUT"
-
-done
-
-echo "------------ MLST complete ------------"
-
-files=("$DATA_DIR"/*/contigs.fasta) 
-
-'''
-#check if files exist
-if [ ! -e "${files[0]}" ]; then
-	echo "No contigs file found."
-	exit 1
-fi
-
-
-#mlst
-mlstfinder \
-    -i "${files[@]}" \
-    -d "$DB" \
-    -o "$OUT_DIR" 
-
-'''
-
-"""
-#test for few files
-mlstfinder \
-    -i "${files[0]}" "${files[1]}" "${files[2]}" \
-    -d "$DB" \
-    -o "$OUT_DIR/test"
-
-"""
-
-
-#!/bin/bash
-
-#SBATCH --job-name=snp
-#SBATCH --output=log_snp_%j.out
-#SBATCH --error=err_snp_%j.err
+#!/usr/bin/env bash
+#SBATCH --job-name=MLST_CC
+#SBATCH --error=err_MLST_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=4G
+#SBATCH --output=MLST_CC_%j.log
+
+set -Eeuo pipefail
+
+#NEED TO GIVE DATA DIRECTORY!
+DATA_DIR="/hpc/users/s204637/data/assemblies"
+OUT="mlst_results.tsv"
+#header for output
+echo -e "sample\tabcZ\tbglA\tcat\tdapE\tdat\tldh\tlhkA\tST\tCC\tLineage" > "$OUT"
+
+MLST_DIR="/hpc/users/s204637/04_mlst/MLST"
+PROFILE="${MLST_DIR}/BIGSdb_997543_9092596014_53335.txt"
+
+LOCI=(abcZ bglA cat dapE dat ldh lhkA)
+
+module load BLAST/2.11.0-Linux_x86_64
+
+# --------- mlst for assembles / contigs ------------
+
+# Identify MLST alleles
+for assembly in "$DATA_DIR"/*; do
+
+    echo "assembly=$assembly"
+
+    sample=$(basename "$assembly")
+    GENOME="${assembly}/contigs.fasta"
+
+    if [[ ! -f "$GENOME" ]]; then
+        echo "No contigs.fasta found for ${sample}, skipping."
+        continue
+    fi
+
+    echo "Processing ${sample}"
+
+    ALLELES=()
+
+    for LOCUS in "${LOCI[@]}"; do
+
+        TMP=$(mktemp)
+
+        blastn \
+            -query "${MLST_DIR}/${LOCUS}.fas" \
+            -subject "$GENOME" \
+            -task blastn \
+            -dust no \
+            -outfmt '6 qseqid pident length qlen mismatch gaps' \
+            > "${TMP}"
+
+        HIT=$(
+            awk '
+            $2 == 100 &&
+            $3 == $4 &&
+            $5 == 0 &&
+            $6 == 0 {
+                print $1
+                exit
+            }
+            ' "${TMP}"
+        )
+
+        rm -f "${TMP}"
+
+        if [[ "${HIT}" =~ ([0-9]+)$ ]]; then
+            ALLELES+=("${BASH_REMATCH[1]}")
+        else
+            ALLELES+=("NA")
+        fi
+
+    done
 
 
+    # Match allele profile to ST, CC and Lineage
+    awk -F '\t' -v OFS='\t' \
+        -v sample="${sample}" \
+        -v alleles="${ALLELES[*]}" '
+BEGIN {
+    split(alleles, a, " ")
 
-### SNIPPY
+    ST="NA"
+    CC="NA"
+    lineage="NA"
+}
 
+NR==1 {
+    for(i=1;i<=NF;i++)
+        col[$i]=i
+    next
+}
 
-#!/bin/bash
-#SBATCH --job-name=snippy
-#SBATCH --output=snippy_%j.log
-#SBATCH --time=12:00:00
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
+{
+    match_profile=1
 
-set -euo pipefail
+    loci[1]="abcZ"
+    loci[2]="bglA"
+    loci[3]="cat"
+    loci[4]="dapE"
+    loci[5]="dat"
+    loci[6]="ldh"
+    loci[7]="lhkA"
 
-module load Anaconda3/2025.06-1
-source "$(conda info --base)/etc/profile.d/conda.sh"
+    for(i=1;i<=7;i++) {
+        if(a[i]=="NA" || $(col[loci[i]]) != a[i]) {
+            match_profile=0
+            break
+        }
+    }
 
+    if(match_profile) {
+        ST=$(col["ST"])
+        CC=$(col["CC"])
+        lineage=$(col["Lineage"])
+        exit
+    }
+}
 
-conda activate /hpc/users/.../tools/conda_envs/snippy
-
-ASSEMBLY_DIR="/path/to/assemblies"
-REFERENCE="/path/to/reference.fasta"
-OUT_DIR="path/to/snippy_output"
-
-mkdir -p "$OUT_DIR"
-
-for ASSEMBLY in "$ASSEMBLY_DIR"/*.fasta; do
-
-    SAMPLE=$(basename "$ASSEMBLY" .fasta)
-
-    snippy \
-        --cpus "$SLURM_CPUS_PER_TASK" \
-        --outdir "$OUT_DIR/$SAMPLE" \
-        --ref "$REFERENCE" \
-        --ctgs "$ASSEMBLY"
+END {
+    print sample,
+          a[1],
+          a[2],
+          a[3],
+          a[4],
+          a[5],
+          a[6],
+          a[7],
+          ST,
+          CC,
+          lineage
+}
+' "$PROFILE" >> "$OUT"
 
 done
 
-cd "$OUT_DIR"
-
-snippy-core \
-    --ref "$REFERENCE" \
-    --prefix core \
-    "$OUT_DIR"/*
-
-
-
-#### tree 
-
-#!/bin/bash
-#SBATCH --job-name=tree
-#SBATCH --output=log_tree_%j.log
-#SBATCH --error=err_tree_%j.err
-#SBATCH --time=12:00:00
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
-
-
-module load FastTree
-
-FastTree \
-    -nt \
-    -gtr \
-    core.full.aln \
-    > snp_tree.newick
-
-
-#iTOL

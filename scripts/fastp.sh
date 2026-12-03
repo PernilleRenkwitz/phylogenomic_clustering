@@ -39,6 +39,6 @@ for r1 in "$DATA_DIR"/*_1.fastq.gz; do
 	--trim_poly_g \
 	--cut_right \
 	--correction \
-	--html "${REPORT_DIR}/${run_acc}_report.html"
+	--html "${REPORT_DIR}/${run_acc}_report.html" \
 	--json "${REPORT_DIR}/${run_acc}_report.json"
 done

@@ -51,16 +51,19 @@ metadata["Isolation_year"] = pd.to_numeric(
     errors="coerce")
 
 #handle NaNs/ unknowns
-metadata["Isolation_year"].fillna(0)
+metadata["Isolation_year"] = (
+    metadata["Isolation_year"]
+    .fillna(0)
+)
 
-#isolation source fix leading spaces
+#isolation source fixes leading spaces
 metadata["Isolation_source"] = (
     metadata["Isolation_source"]
     .astype(str)
     .str.strip()
 )
 
-
+# remove?
 metadata["Year_group"] = pd.cut(
     metadata["Isolation_year"],
     bins=[1980, 1990, 2000, 2010, 2020],
@@ -77,7 +80,7 @@ metadata["Year_group"] = pd.cut(
 palette = {
     "Human": "#1f77b4",
     "Food": "#ff7f0e",
-    "Environment": "#2ca02c",
+    "Production environment": "#2ca02c",
     "Unknown": "#d62728"
 }
 
@@ -90,17 +93,28 @@ fig, axes = plt.subplots(
     figsize=(14, 8)
 )
 
+# ---------- stasistics part for now -------------
+# Count isolates in each source category
+source_counts = metadata["Isolation_source"].value_counts()
+
+print(source_counts)
+
 
 # ------------ A. Isolation year dist ----------
 
+# Exclude Unknown only for the timeline plot
+timeline_data = metadata[
+    metadata["Isolation_source"] != "Unknown"
+].copy()
+
 sns.histplot(
-    data=metadata,
-    multiple="stack",
+    data=timeline_data,
     x="Isolation_year",
     hue="Isolation_source",
+    multiple="stack",
     bins=20,
-    ax=axes[0],
-    color=palette
+    palette=palette,
+    ax=axes[0]
 )
 
 axes[0].set_title("A. Isolates by year")
@@ -116,8 +130,10 @@ source_counts = (
 sns.barplot(
     x=source_counts.values,
     y=source_counts.index,
-    ax=axes[1],
-    palette="viridis"
+    hue=source_counts.index,
+    palette=palette,
+    legend=False,
+    ax=axes[1]
 )
 
 axes[1].set_title("C. Isolation source")

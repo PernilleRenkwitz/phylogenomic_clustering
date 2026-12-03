@@ -12,7 +12,7 @@ module load FastTree
 FastTree \
     -nt \
     -gtr \
-    core.full.aln \
+    core.aln \
     > snp_tree.newick
 
 
