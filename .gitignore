@@ -1,5 +1,11 @@
 # Editor Config
 .vscode
-data/*
+data/*.newick
+data/*.model
+data/*tsv
+data/*zip
 *.docx
+itol_files/*
+core_files/*
+
 
