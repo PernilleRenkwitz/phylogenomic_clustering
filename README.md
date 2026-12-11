@@ -3,26 +3,17 @@
 ## Overview
 This project performs a core-genome SNP phylogenetic analysis of Danish _Listeria monocytogenes_ isolates using publicly available whole-genome sequencing data from the European Nucleotide Archive (ENA)
 
-The workflow starts from raw illumina NextSeq paired-end sequencing reads and does:
-
-0. Downloads read data from ENA.
-1. Performs read quality control and preprocessing. 
-2. Generates de novo genome assemblies. 
-3. Assigns MLST classifications (ST, CC and lineage).
-4. Identifies core-genome SNPs.
-5. Infers phylogenetic relationships.
-6. Integrates metadata and prepares visualizations for iTOL.
-7. Generates summary tables used in the accompanying report. 
+Starts with Illumina NextSeq paired-end reads, the workflow downloads sequencing data, performs read quality control and preprocessing, assemble de novo genomes, assigns seven-locus MLST classifications (ST, CC and lineage), identifies core-genome SNPs, infers a phylogenetic tree, and integrates isolate metadata for visualization and summary analyses. 
 
 The analysis investigates: 
 - Whether isolates from similar sources cluster phylogenetically.
-- Whether closely related isoaltes occur across similar or multiple sampling years.
+- Whether closely related isolates occur across similar or multiple sampling years.
 - Whether phylogenetic clustering correspond to MLST classifications. 
 
 ### Dataset 
-The dataset consists of 104 Danish _L. monocytogenes_ isolates selected from ENA project: PRJEB56155 (source: https://www.ebi.ac.uk/ena/browser/view/PRJEB56155)
+The dataset consists of __104 Danish _L. monocytogenes_ isolates__ selected from ENA project: 
+[PRJEB56155](https://www.ebi.ac.uk/ena/browser/view/PRJEB56155). Recorded sampling years range from __1989-2018__, with 21 isolates having unknknown source and year.
 
-Sampling years range from 1989 to 2018.
 
 | Source | Number of isolates |
 |----------|----------:|
@@ -30,60 +21,65 @@ Sampling years range from 1989 to 2018.
 | Production environment | 13 |
 | Human | 5 |
 | Unknown | 21 |
-| Total | 104 |
-
-Metadata originate from: 
-Ivanova et al. (2025). Large-scale phenotypic and genomic analysis of Listeria monocytogenes reveals diversity in the sensitivity to quaternary ammonium compounds but not to peracetic acid.
+| __Total__ | __104__ |
 
 
-### Overall Workflow
+#### Metadata
+Metadata obtained from supplementary material associated with _Ivanova M, Kragh ML, Szarvas J, Tosun ES, Holmud NF, Gmeiner A, et al. Large-scale phenotypic and genomic analysis of Listeria monocytogenes reveals diversity in the sensitivity to quaternary ammonium compounds but not to peracetic acid. Appl Environ Microbiol. 2025 Apr 1;91(4). doi:10.1128/aem.01829-24 PubMed PMID: 40035557._ file "`data/Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx` (worksheet `Table S1`)"
+Accession number list `data/acc.txt` has been created manually from metadata. 
+
+### Workflow
 ```text
-acc.txt
-  |
-  v
-download_fastq.sh
-  |
-  v
-Raw FASTQ
-  |
-  v
-fastp.sh
-  |
-  v
-Trimmed FASTQ
-  |
-  v
-spades.sh
-  |
-  v
-Assemblies
-  |
-  +--> qc_spades.sh
-  |
-  +--> mlst.sh
-  |
-  +--> snp.sh
-          |
-          v
-       core.aln
-          |
-          v
-       tree.sh
-          |
-          v
-   snp_tree.newick
+acc.txt -> download_fastq.sh -> raw paired-end FASTQ
+                                   |
+                                   v
+                                fastp.sh
+                                   |
+                                   v
+                             trimmed FASTQ
+                                   |
+                                   v
+                                spades.sh
+                                   |
+                                   v
+                                assemblies
+                                   |
+              +--------------------+--------------------+
+              |                    |                    |
+              v                    v                    v
+         qc_spades.sh           mlst.sh               snp.sh
+              |                    |                    |
+       assembly statistics    MLST results       core SNP alignment
+                                   |                    |
+                                   |                    v
+                                   |                 tree.sh
+                                   |                    |
+                                   |               snp_tree.newick
+                                   |                    |
+                                   +---------+----------+
+                                             |
+                              metadata integration / iTOL
 ```
 
-### Projct Structure
+#### Post workflow analysis:
+|  `metadata_plots.py` | produces dataset overview figures. |
+| `validation_qc_mlst.py` | compares MLST assignments against the source metadata |
+|  `summarize_mlst.py` | generates report tables |
+
+
+### Project Structure
+The project organization was structured as: 
+
+```text
 phylogenomic_clustering/
 │
 ├── data/
-│   ├── raw/
-│   ├── trimmed/
-│   ├── assemblies/
-│   ├── snps/
+|   ├── raw/                 # downloaded FASTQ; usually not committed
+|   ├── trimmed/             # processed FASTQ; usually not committed
+|   ├── assemblies/          # SPAdes outputs; usually not committed
+|   ├── snps/                # per-isolate Snippy outputs
 │   ├── acc.txt
-│   └── metadata files
+│   └── Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx
 │
 ├── scripts/
 │   ├── download_fastq.sh
@@ -93,6 +89,7 @@ phylogenomic_clustering/
 │   ├── mlst.sh
 │   ├── snp.sh
 │   ├── tree.sh
+|   ├── download_snippy.sh
 │   ├── metadata_plots.py
 │   ├── prepare_iTOL_metadata.py
 │   ├── validation_qc_mlst.py
@@ -100,10 +97,10 @@ phylogenomic_clustering/
 │
 ├── figures/
 │
-├── res/
+├── res/                     # selected small results and summary tables
 │
 └── README.md
-
+```
 
 ### Software
 The project uses the listed software and tools.
@@ -128,10 +125,10 @@ The project uses the listed software and tools.
 | [SLURM](https://slurm.schedmd.com/documentation.html) | HPC batch job scheduling |
 | [Conda](https://docs.conda.io/) | Software environment management |
 
-## Reproducing the Analysis
-The bioinformatic workflow was performed on the Technical University of Denmarks (DTUs) High Performance Computing (HPC) infrastructure, using SLURM batch scripts. 
+The workflow also uses standard shell utilities including `bash`, `curl`, `wget`, `awk`, and `sed`. Python scripts may require additional packages such as `openpyxl` to read Excel files.
 
-Metadata processing, validation and visualization were performed using python and R. 
+## Reproducing the Analysis
+The bioinformatic workflow was performed on the Technical University of Denmark's (DTU's) High Performance Computing (HPC) infrastructure, using SLURM batch scripts. Metadata processing, validation and visualization were performed using python and R. 
 
 ### Execution Order
 The scripts should be executed in the following order: 
@@ -150,7 +147,7 @@ The scripts should be executed in the following order:
 | 8 | `summarize_mlst.py` | Generate MLST summary tables |
 | 9 | `metadata_plots.py` | Generate dataset overview figures |
 
-The MLST and SNP analyses run independantly after assembly and can be run seperately. 
+The MLST and SNP analyses run independently after assembly and can be run seperately. 
 
 ### Running SLURM Scripts
 
@@ -164,22 +161,26 @@ Subsequent scripts can be submitted in the same way after their required input f
 
 ### Important Considerations
 
-- File paths in scripts are configured for the original DTU HPC environment and must be updated before running elsewhere. 
-- Required software must be updated before running the workflow elsewere. 
-- The Snippy analysis uses a dedicated Conda Environment.
-- The MLST analysis requires Pasteur Allele Sequences and corresponding profile database. 
-- The reference genome must be downloaded before running Snippy.
-- Each step depends on successful completion of its preceding input-generating steps. 
-- Paths are hardcoded and need changing.
-- Some output files are generated in the wrong directives and need to be moved before use. 
+1. Update all hardcoded input/output paths for your system, including the reference FASTA, MLST files, and Conda environment.
+2. Load/install the software and dependencies recorded above.
+3. Obtain the exact MLST allele FASTA files and profile table used in the analysis; keep their filenames and provenance.
+4. Download reference assembly **GCF_000196035.1** and point `snp.sh` to the corresponding genomic FASTA.
+5. Ensure directories exist and the output from each stage is available to the next stage.
+6. Check SLURM resource settings for the available cluster. For example, `qc_spades.sh` requests one CPU but invokes SeqKit with eight threads.
+7. Run `tree.sh` from the directory containing `core.aln`, or change the script to use an absolute input path.
+8. Inspect job logs and validate downloaded/read and assembly files before downstream analysis.
 
-## Pipepline and overall workflow
-The overall pipeline has 3 major categories: data acquision, bioinformatic workflow and result generation and validation. Some having been run using job scripts on DTU's hpc cluster and others run using python scripts. 
-
-The overall steps performed and the associated scripts with input and output have been describe from step 0-X. 
+## Pipeline Steps
 
 ### Step 0: Download Sequencing Data
-The dataset is download from ENA using script `download_fastq.sh` which takes its input from `acc.txt`. 
+
+| Item | Description |
+|---|---|
+| Script | `download_fastq.sh` |
+| Software | Bash, curl, wget, awk, sed |
+| Input | `data/acc.txt` (one accession in the first field of each line) |
+| Output | `data/raw/ERRxxxx_1.fastq.gz` and `ERRxxxx_2.fastq.gz` |
+| Execution | SLURM batch job |
 
 The script does the following: 
 1. Reads isolate accession numbers from acc.txt.
@@ -188,15 +189,23 @@ The script does the following:
 4. Retrieves FASTQ download links.
 5. Downloads paired-end FASTQ files.
 
-Which ends up outputting the paired-end reads as "ERRxxxx_2.fastq.gz" and "ERRxxxx_2.fastq.gz" for each accession number. 
+Which ends up outputting the paired-end reads as "ERRxxxx_1.fastq.gz" and "ERRxxxx_2.fastq.gz" for each accession number. 
+
+Note: The script does **not** perform a checksum-based integrity check, so downloaded file integrity should be checked separately when reproducing the analysis.
+
 
 ### Step 1: Quality Control and Read Pre-processing
-This step is done in a single-pass with [fastp](https://github.com/OpenGene/fastp) that both does Quality Control (QC) and pre-processing. 
 
-The script used for this is [`fastp.sh`](scripts/fastp.sh) that takes the raw reads as input and provides trimmed and cleaned "ERRxxxx_trim_1.fastq.gz" and "ERRxxxx_trim_2.fastq.gz" files. 
-The resulting quality reports are outputted as HTML and JSON files for each isolate. 
+| Item | Description |
+|---|---|
+| Script | `fastp.sh` |
+| Software | fastp |
+| Input | `data/raw/ERRxxxx_1.fastq.gz`, `ERRxxxx_2.fastq.gz` |
+| Output | `data/trimmed/ERRxxxx_trim_1.fastq.gz`, `ERRxxxx_trim_2.fastq.gz` |
+| Reports | Per-isolate HTML and JSON QC reports |
+| Execution | SLURM batch job |
 
-The parameters used for `fastp` not included as default are listed below. 
+[`fastp`](https://github.com/OpenGene/fastp) performs both Quality Control (QC) and pre-processing in a single pass. The parameters used for `fastp` not included as default are listed below. 
 
 | Parameter | Purpose |
 |----------|----------|
@@ -207,94 +216,157 @@ The parameters used for `fastp` not included as default are listed below.
 
 
 ### Step 2: De Novo Assembly
-De novo assembly is done with [SPAdes](https://github.com/ablab/spades) using script [`spades.sh`](scripts/spades.sh)`. The input is the cleaned fastq files and the output is the `contigs.fasta` assembly generated for each isolate. 
 
-SPAdes have been run in `--isolate` mode. 
+| Item | Description |
+|---|---|
+| Script | `spades.sh` |
+| Software | SPAdes |
+| Input | `data/trimmed/ERRxxxx_trim_1.fastq.gz`, `ERRxxxx_trim_2.fastq.gz` |
+| Main output | `data/assemblies/<run_accession>/contigs.fasta` |
+| Setting | `--isolate` |
+| Execution | SLURM batch job |
+
+Paired-end trimmed reads are assembled de novo with [`SPAdes`](https://github.com/ablab/spades)in `--isolate` mode using script [`spades.sh`](scripts/spades.sh). Each accession gets its own assemby directory with `contigs.fasta`. 
+
 
 ### Step 2b: Quality assesment of Assemblies
-This is done using [SeqKit](https://bioinf.shenwei.me/seqkit/) in the script `qc_spades.sh`. It used the contig files from step 2 as input and creates "assembly_stats.tsv
-assembly_stats_clean.tsv". 
 
-The output files includes the assembly stats: 
+| Item | Description |
+|---|---|
+| Script | `qc_spades.sh` |
+| Software | SeqKit |
+| Input | `data/assemblies/*/contigs.fasta` |
+| Output | `assembly_stats.tsv`, `assembly_stats_clean.tsv` |
+| Command | `seqkit stats -a -T` |
+| Execution | SLURM batch job |
+
+[`SeqKit`](https://bioinf.shenwei.me/seqkit/) summarizes assembly stats:
 - number of contigs
 - Total assembly length
 - N50
 - Average contig length
 - GC content
 
-to evalute the quality of the contigs. 
+The generated file has `assembly_stats_clean.tsv` is used since it contains isolate identifiers instead of file paths. 
+
 
 ### Step 3: MLST Typing
-The MLST typing / classification is done using BLASTN in the script [`mlst.sh`](scripts/mlst.sh) and uses the contigs and the Pasteur Institute _L. monocytogenes_ MLST scheme with the following loci as input: 
-- abcZ
-- bglA
-- cat
-- dapE
-- dat
-- ldh
-- lhkA
 
-BLASTN was used for each locus to identify exact allele matches with: 
+| Item | Description |
+|---|---|
+| Script | `mlst.sh` |
+| Software | BLASTN 2.11.0, Bash, awk |
+| Input | `data/assemblies/*/contigs.fasta` |
+| Reference data | Pasteur allele FASTA files and profile table |
+| Output | `mlst_results.tsv` |
+| Execution | SLURM batch job |
+
+[`BLASTN v2.11.0`](https://www.ncbi.nlm.nih.gov/books/NBK279690/) implements allele-profile matching using the Pasteur Institute _L. monocytogenes_ seven locus MLST scheme. Assembled contigs are searched for housekeeping genes `abcZ`, `bglA`, `cat`, `dapE`, `dat`, `ldh` and `lhkA`.
+
+BLASTN identified an allele hit when it has: 
 - 100% nucleotide identity
 - Full-length coverage
 - No mismatches 
 - No gaps
 
-Allelic profiles are matched against the Pasteur MLST profile database "BIGSdb_997543_9092596014_53335" to assign:
-- Sequence type (ST)
-- Clonal Complex (CC)
-- Lineage 
+All 7 allele identifers was then compared with the profile table 
+`BIGSdb_997543_9092596014_53335.txt` to assign ST, CC and lineage. 
+
 
 ### Step 4: Core-genome SNP analysis
-High-confidence SNPs are generated using [Snippy](https://github.com/tseemann/snippy) combined with `snippy-core`. This is done using the script `snp.sh`, where the standard reference genome for _L. monocytogenes_ assemblies "GCF_000196035.1" has been used alongside the contigs as input.
-The output from this are SNPS from each isolate and core files: 
 
-File	Description
-core.aln	Polymorphic core SNP positions only
-core.full.aln	Complete core genome alignment
+| Item | Description |
+|---|---|
+| Script | `snp.sh` |
+| Software | Snippy and snippy-core |
+| Input | `data/assemblies/*/contigs.fasta` |
+| Reference | NCBI assembly `GCF_000196035.1` |
+| Output | Per-isolate Snippy directories and `core.*` files |
+| Environment | Dedicated Snippy Conda environment |
+| Execution | SLURM batch job |
 
-- core.aln
-- core.full.aln
-- core.ref.fa
-- core.tab
-- core
+[`Snippy`](https://github.com/tseemann/snippy) is used as an assembly-based variant caller with `--ctgs`. Each assembly is aligned and compared with the reference genome `GCF_000196035.1_ASM19603v1_genomic.fna`. 
 
-The core file used later for tree generation is "core.aln" because of file size and (INSERT REASON FOR WHY IT'S OKAY TO USE FOR THIS PROJECT).
+[`snippy-core`](https://github.com/tseemann/snippy) then combines the outputs into a core-genome alignment and produces core files. 
 
-The overall workflow for `Snippy`and `snippy-core` performed includes:
-1. Align each assembly against the reference genome.
-2. Identify High confidence SNPs.
-3. Combine results into core files
-(maybe describe in more details?)
+| File | Description | Purpose |
+|------|-------------|---------|
+| `core.aln` | Alignment containing only polymorphic positions from the core genome | Input for phylogenetic tree generation |
+| `core.full.aln` | Alignment containing both invariant and polymorphic core-genome positions | Full core-genome sequence comparison |
+| `core.ref.fa` | Reference sequence corresponding to the core-genome alignment | Reference sequence for the aligned core regions |
+| `core.tab` | Tabular representation of core-genome variants | Inspection and comparison of SNP positions |
+| `core.txt` | Summary statistics describing the core-genome alignment | Overview of alignment characteristics |
+
+The core commands used for `snp.sh` is: 
+```bash
+#snippy
+snippy --cpus "$SLURM_CPUS_PER_TASK" \
+  --outdir "$OUT_DIR/$run_acc" \
+  --ref "$REFERENCE" \
+  --ctgs "$current_contig"
+
+#snippy-core
+snippy-core --ref "$REFERENCE" --prefix core "$OUT_DIR"/*
+```
+
+The phylogenetic tree inference was performed using `core.aln` because if its smaller size. It contains variant sites used in clustering. Invariant sites are removed from `core.aln`, which affect branch length and substitution model estimats, causing genomic distances to be less accurate. 
+
 
 ## Step 5: Phylogenetic tree generation 
-Phylogenetic tree generation is done using [FastTree v2.2](https://morgannprice.github.io/fasttree/) in the script `tree.sh` using the input "core.aln" to output a newick tree. 
 
-`FastTree` was run using the parameters `-nt` and `gtr` and an approximate maximum-likelihood to produce the phylogenetic tree. 
+| Item | Description |
+|---|---|
+| Script | `tree.sh` |
+| Software | `FastTree v2.2` |
+| Input | `core.aln` |
+| Output | `snp_tree.newick` |
+| Model | General Time Reversible (GTR) |
+| Execution | SLURM batch job |
+
+Phylogenetic tree generation is done using [`FastTree v2.2`](https://morgannprice.github.io/fasttree/) in the script `tree.sh` using the input "core.aln" to output a newick tree.
+`FastTree` was run using the parameters `-nt` and `-gtr` and an approximate maximum-likelihood to produce the phylogenetic tree using the command:
+
+```bash
+FastTree -nt -gtr core.aln > fast_snp_tree.newick
+```
 
 | Parameter | Purpose |
 |----------|----------|
 | `-nt` | Nucleotide alignment |
 | `-gtr` | General Time Reversible substitution model |
 
-Note: core.aln was selected rather than core.full.aln because it contains only polymorphic positions and provides substantially reduced computational requirements while retaining the phylogenetically informative variation.
-
-The tree was then visualized in [iTOL](https://itol.embl.de/). 
+The tree was then visualized in [`iTOL`](https://itol.embl.de/), where it was midpoint-rooted and later annotated with metadata.
 
 ## Metadata Preparation 
 The metadata had to be prepared for visualization multiple times to: 
-- Visualizing of initital data 
+- Visualizing of initial data 
 - Verifying the MLST results compared to metadata
 - Summarize the MLST results
 - Metadata Integration and iTOL visualization
 
-The purpose of all these extra steps are not all needed if you want to run the pipeline. The only one needed for getting the final tree is __Metadata Integration and iTOL visualization__, with the others being checks of the data and results. 
+The purpose of all these extra steps are not all needed if you want to run the pipeline and end end up with an un-annotated tree. The only one needed for getting the final tree is __Metadata Integration and iTOL visualization__, with the others being checks of the data and results. 
 
 ### Visualization of initial data
-The initial metadata processing and visualization is done with the python script `metadata_plot.py` which takes: _Accession number_, _Isolation year_, _Country of collection_ and _Isolation source_ from [`Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx`](data/Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx).
+
+| Item | Description |
+|---|---|
+| Script | `metadata_plots.py` |
+| Software | Python, pandas, seaborn, Matplotlib, Excel-reading dependency |
+| Input | `data/Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx`, sheet `Table S1` |
+| Output | `figures/metadata_overview.png` (relative to working directory) |
+
+The initial metadata gets filtered for Country (Denmark) and plots isolation year distributions and source counts. Unknown-source isolates are excluded in the timeline plot. 
 
 ### Validation of MLST
-The results from the MLST typing has been compared to the MLST typing in the metadata using `validation_qc_mlst.py` with the MLST results and metadata as input. 
+
+| Item | Description |
+|---|---|
+| Script | `validation_qc_mlst.py` |
+| Software | Python and script dependencies |
+| Input | MLST assignments and source metadata |
+| Purpose | Check sample matching, missing isolates, and agreement in ST, CC, and lineage |
+
+Results from the MLST classifications are compared to the MLST classifications in the metadata using `validation_qc_mlst.py` with the MLST results and metadata as input. 
 
 This is done to: 
 - Verify isolate consistency between metadata and observed MLST results.
@@ -304,7 +376,15 @@ This is done to:
 - Detect missing isolates. 
 
 ### Summarize the MLST results
-This is done with `summarize_mlst.py` to generate tables for interpetation and reporting the data. It takes the MLST results as input and outputs: 
+
+| Item | Description |
+|---|---|
+| Script | `summarize_mlst.py` |
+| Software | Python and script dependencies |
+| Input | MLST results and integrated metadata |
+| Purpose | Produce summary tables for the accompanying report |
+
+Generate tables for interpetation and reporting the data in: 
 - MLST_summary.tsv
 - ST_by_source.tsv
 - CC_by_source.tsv
@@ -312,21 +392,34 @@ This is done with `summarize_mlst.py` to generate tables for interpetation and r
 - ST_by_year.tsv
 - MLST_detailed_table.tsv
 
-The detailed results table can be found in the `res`/ directory. 
+The detailed results table can be found in the `res/` directory
+Note: Output filenames are hardcoded near the bottom of the script. 
 
 ### Metadata Integration and iTOL visualization 
-The metadata used in the final tree has been taken from the MLST classification in Step 3 and the metadata from another article (INSERT NAME OF METADATAFILE). 
-This has been done using script `prepare_iTOL_metadata.py` which: 
+
+| Item | Description |
+|---|---|
+| Script | `prepare_iTOL_metadata.py` |
+| Input | Original supplementary metadata and MLST results |
+| Output | Integrated metadata table for iTOL, including `itol_metadata.tsv` |
+| Additional tool | R and `table2itol` |
+| Final output | Annotation files uploaded alongside the Newick tree |
+
+The metadata used in the final tree has been taken from the MLST classification in Step 3 and the supplementary material `Lm_disinfectant_tolerance_Supplementary_material_11052024.xlsx`. It uses the identifiers from the suppliementary material and the MLST classifications from MLST results to: 
 - Filters Danish isolates.
 - Extract relevant metadata. 
 - Merge metadata with MLST results.
 
-The output file created from this is then run with `table2itol.R` as an interactive job in an interactive node with the following commands: 
+The file `table2itol.R` is run on an interactive HPC node by launching R. 
 
-(WRAP COMMADS IN R SCRIPT SEGMENT)
+```bash
 #open R on interactive node
 R
+```
 
+And executing these commands inside R:  
+
+```r
 #get interactive script
 source("table2itol.R")
 
@@ -340,14 +433,10 @@ identifier = "ID",
 label = "Label",
 directory = "itol_files"
 )
-(END RSCRIPT CODE SEGMENT HERE)
+```
+To create annotation files for the metadata in iTOL. The metadata used includes isolation source, isolation year, lineage, CC and ST.
 
-To create annotation files for the metadata in iTOL. The metadata includes: 
-- Isolation source 
-- Isolation year
-- Lineage
-- CC
-- ST
+
 
 
 
